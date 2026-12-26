@@ -1,53 +1,13 @@
-| Supported Targets | ESP32 | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-H21 | ESP32-H4 | ESP32-P4 | ESP32-S2 | ESP32-S3 | ESP32-S31 | Linux |
-| ----------------- | ----- | -------- | -------- | -------- | -------- | --------- | -------- | --------- | -------- | -------- | -------- | -------- | --------- | ----- |
+# DriveStarOS
 
-# Hello World Example
+ESP32-S3 automotive telemetry project using **ESP-IDF** and **FreeRTOS**. The planned device reads OBD-II through an ELM327 BLE adapter and GPS, records telemetry on SD, and controls a two-digit segment display, addressable RGB strip, 20×4 I²C LCD, ambient-light sensor, two direct buttons, and a local settings page.
 
-Starts a FreeRTOS task to print "Hello World".
+**Start here for future work:** [architecture and decisions](docs/ARCHITECTURE.md) and [provisional GPIO plan](docs/PINOUT.md). [AGENTS.md](AGENTS.md) summarizes the rules for future coding work.
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+## Current state
 
-## How to use example
+The product firmware has **not** been implemented. `main/hello_world_main.c` and `main/CMakeLists.txt` are still the ESP-IDF hello-world example; it prints chip information and restarts after ten seconds. The root CMake project is already named `DriveStarOS`. Local VS Code settings select ESP-IDF v6.1.1 and the ESP32-S3 target, subject to verification on the development machine.
 
-Follow detailed instructions provided specifically for this example.
+The [previous Arduino project](https://github.com/Guilherme077/OBDII_Esp32) is a behavioral reference for the existing BLE adapter and interfaces, not the architecture for this repository.
 
-Select the instructions depending on Espressif chip installed on your development board:
-
-- [ESP32 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/stable/get-started/index.html)
-- [ESP32-S2 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s2/get-started/index.html)
-
-
-## Example folder contents
-
-The project **hello_world** contains one source file in C language [hello_world_main.c](main/hello_world_main.c). The file is located in folder [main](main).
-
-ESP-IDF projects are built using CMake. The project build configuration is contained in `CMakeLists.txt` files that provide set of directives and instructions describing the project's source files and targets (executable, library, or both).
-
-Below is short explanation of remaining files in the project folder.
-
-```
-├── CMakeLists.txt
-├── pytest_hello_world.py      Python script used for automated testing
-├── main
-│   ├── CMakeLists.txt
-│   └── hello_world_main.c
-└── README.md                  This is the file you are currently reading
-```
-
-For more information on structure and contents of ESP-IDF projects, please refer to Section [Build System](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/build-system.html) of the ESP-IDF Programming Guide.
-
-## Troubleshooting
-
-* Program upload failure
-
-    * Hardware connection is not correct: run `idf.py -p PORT monitor`, and reboot your board to see if there are any output logs.
-    * The baud rate for downloading is too high: lower your baud rate in the `menuconfig` menu, and try again.
-
-## Technical support and feedback
-
-Please use the following feedback channels:
-
-* For technical queries, go to the [esp32.com](https://esp32.com/) forum
-* For a feature request or bug report, create a [GitHub issue](https://github.com/espressif/esp-idf/issues)
-
-We will get back to you as soon as possible.
+Technical artifacts are in English. User-facing UI text is in Brazilian Portuguese (`pt-BR`); default measurements use `km/h`, `km/L`, `°C`, and related metric units.
