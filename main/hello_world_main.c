@@ -17,7 +17,6 @@
 
 void app_main(void)
 {
-    printf("Hello world!\n");
     printf("DRIVESTAR OS\n");
 
     /* Print chip information */

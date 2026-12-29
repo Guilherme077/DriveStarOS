@@ -1,4 +1,5 @@
 #include "app_core.h"
+#include "telemetry_model.h"
 #include<stdio.h>
 #include<stdbool.h>
 #include "freertos/FreeRTOS.h"
@@ -72,5 +73,9 @@ void app_core_start(void){
 
     if (result != pdPASS) {
         printf("Failed to create heartbeat task\n");
+    }
+
+    if(telemetry_model_start() == false){
+        printf("Failed to create telemetry model task\n");
     }
 }
