@@ -11,5 +11,6 @@
       "--background-index",
       "--query-driver=**",
       "--compile-commands-dir=c:\\Users\\guilh\\Documents\\DriveStarOS\\build"
-    ]
+    ],
+    "idf.port": "COM4"
 }

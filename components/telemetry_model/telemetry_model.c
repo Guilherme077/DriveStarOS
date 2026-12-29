@@ -10,6 +10,14 @@
 static QueueHandle_t s_snapshot_queue = NULL;
 static QueueHandle_t s_observation_queue = NULL;
 
+static const int64_t s_freshness_limit_us[TEL_SIGNAL_COUNT] = {
+    [TEL_SIGNAL_RPM] = 3000000LL,
+    [TEL_SIGNAL_AMBIENT_TEMPERATURE] = 15000000LL,
+    [TEL_SIGNAL_COOLANT_TEMPERATURE] = 15000000LL,
+    [TEL_SIGNAL_OBD_SPEED] = 3000000LL,
+    [TEL_SIGNAL_GPS_SPEED] = 3000000LL,
+};
+
 bool telemetry_observation_has_value(const telemetry_observation_t *observation){
     if(observation == NULL){
         return false;
@@ -44,6 +52,11 @@ bool telemetry_snapshot_apply_observation(telemetry_snapshot_t *snapshot, const 
     if(observation == NULL) return false;
     if(observation->signal < 0 || observation->signal > TEL_SIGNAL_COUNT-1) return false;
     if(observation->status == TEL_STATUS_VALID && !isfinite(observation->value)) return false;
+    if(observation->monotonic_time_us < 0) return false;
+
+    const telemetry_observation_t *current = &snapshot->observations[observation->signal];
+    if(observation->monotonic_time_us < current->monotonic_time_us) return false;
+
     snapshot->observations[observation->signal] = *observation;
     return true;
 }
@@ -55,12 +68,23 @@ static void aggregator_task(void *argument){
     telemetry_observation_t observation;
 
     while(true){
-        if(xQueueReceive(s_observation_queue, &observation, portMAX_DELAY) == pdTRUE){
-            if (telemetry_snapshot_apply_observation(&snapshot, &observation)) {
-                ++snapshot.sequence_number;
-                snapshot.monotonic_time_us = esp_timer_get_time();
-                xQueueOverwrite(s_snapshot_queue, &snapshot);
+        bool changed = false;
+
+        if (xQueueReceive(s_observation_queue, &observation, pdMS_TO_TICKS(250)) == pdTRUE) {
+            changed = telemetry_snapshot_apply_observation(&snapshot, &observation);
+        }
+
+        int64_t now_us = esp_timer_get_time();
+        for (int signal = 0; signal < TEL_SIGNAL_COUNT; ++signal) {
+            if (telemetry_snapshot_mark_stale(&snapshot, (telemetry_signal_id_t)signal, now_us, s_freshness_limit_us[signal])) {
+                changed = true;
             }
+        }
+
+        if (changed) {
+            ++snapshot.sequence_number;
+            snapshot.monotonic_time_us = now_us;
+            xQueueOverwrite(s_snapshot_queue, &snapshot);
         }
     }
 }
@@ -115,4 +139,24 @@ bool telemetry_model_get_snapshot(telemetry_snapshot_t *out)
     }
 
     return xQueuePeek(s_snapshot_queue, out, 0) == pdTRUE;
+}
+
+bool telemetry_snapshot_mark_stale(telemetry_snapshot_t *snapshot, telemetry_signal_id_t signal, int64_t now_us, int64_t max_age_us){
+    if (snapshot == NULL || (unsigned int)signal >= TEL_SIGNAL_COUNT || max_age_us <= 0) {
+        return false;
+    }
+
+    telemetry_observation_t *observation = &snapshot->observations[signal];
+    if (observation->status != TEL_STATUS_VALID ||
+        observation->monotonic_time_us < 0 ||
+        now_us < observation->monotonic_time_us) {
+        return false;
+    }
+
+    if (now_us - observation->monotonic_time_us <= max_age_us) {
+        return false;
+    }
+
+    observation->status = TEL_STATUS_STALE;
+    return true;
 }

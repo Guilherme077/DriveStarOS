@@ -49,3 +49,5 @@ bool telemetry_model_start(void);
 bool telemetry_model_submit(const telemetry_observation_t *observation);
 
 bool telemetry_model_get_snapshot(telemetry_snapshot_t *out);
+
+bool telemetry_snapshot_mark_stale(telemetry_snapshot_t *snapshot, telemetry_signal_id_t signal, int64_t now_us, int64_t max_age_us);
