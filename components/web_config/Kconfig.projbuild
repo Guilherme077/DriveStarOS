@@ -1,0 +1,16 @@
+menu "DriveStarOS Wi-Fi access point"
+
+    config DRIVESTAR_AP_SSID
+        string "Access point SSID"
+        default "DriveStar"
+        help
+            Network name broadcast by the local access point.
+
+    config DRIVESTAR_AP_PASSWORD
+        string "Access point password"
+        default "DriveStarOS-setup"
+        help
+            WPA2 password for the local access point. Use 8 to 63 characters.
+            Change the default password before regular use.
+
+endmenu

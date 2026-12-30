@@ -1,13 +1,13 @@
 # DriveStarOS architecture plan
 
-This is the canonical handoff document for future work. It records user decisions, the proposed ESP-IDF structure, and open hardware questions. **The product firmware has not been implemented.** Update this document whenever a decision changes. The provisional GPIO assignment is in [PINOUT.md](PINOUT.md).
+This is the canonical handoff document for future work. It records user decisions, the proposed ESP-IDF structure, and open hardware questions. **The firmware foundation is being implemented; the full product is not complete.** Update this document whenever a decision changes. The provisional GPIO assignment is in [PINOUT.md](PINOUT.md).
 
 ## Repository and platform
 
 - Target: **ESP32-S3**, **ESP-IDF**, and **FreeRTOS**. Use `app_main()` to initialize components and start tasks. Keep application modules under `components/`, registered with `idf_component_register()`. Do not convert the product to an Arduino sketch.
-- The repository still contains the ESP-IDF `hello_world` example. `main/hello_world_main.c` prints chip information and restarts after ten seconds. There is no product firmware yet.
+- `main/hello_world_main.c` retains the ESP-IDF chip diagnostic and starts `app_core`. The core supervisor, telemetry aggregation, Wi-Fi AP, initial BLE/OBD producer, and a minimal OBD MAC settings page are implemented. GPS, SD recording, outputs, and other page settings remain pending.
 - Local VS Code settings select `C:\esp\v6.1.1\esp-idf`, target `esp32s3`, and built-in USB JTAG. Treat this as the current development setup; verify the installed tools and module variant before implementation.
-- The [previous Arduino project](https://github.com/Guilherme077/OBDII_Esp32) is a functional reference for the existing ELM327 BLE adapter, LED strip, display, and local Wi-Fi page. Its blocking reconnect behavior is not the desired architecture. The adapter uses GATT service `FFF0`, notifications on `FFF1`, and writes on `FFF2`. Verify these with the actual device. Its BLE address must be configurable.
+- The [previous Arduino project](https://github.com/Guilherme077/OBDII_Esp32), is a functional reference for the ELM327 BLE adapter. It uses GATT service `FFF0`, notifications on `FFF1`, writes on `FFF2`, and `ATSP6` for its vehicle. Verify these with the actual device. Its blocking reconnect and single-`NO DATA` reset behavior are not used.
 
 ## Language, units, and dates
 
@@ -88,6 +88,8 @@ The SD configuration maps stable function names (`rpm`, `obd_speed`, `coolant_te
 
 The OBD scheduler prioritizes RPM/speed over temperatures and sends only one ELM request at a time. Every stage has a deadline and can receive a shutdown command. Proposed states: `disconnected → scanning_ble → connecting_ble → initializing_elm → probing_obd → operational`, with `degraded` and `reconnect_wait` on failure. Differentiate BLE absence/disconnect, missing GATT service, ELM timeout/error, vehicle bus failure, unsupported PID, and isolated invalid/`NO DATA` responses.
 
+The initial `obd_ble` implementation runs as a dedicated FreeRTOS task with bounded NimBLE callback events. It scans by user-saved BLE MAC or advertised `OBD`/`ELM` name, discovers `FFF0`/`FFF1`/`FFF2`, subscribes to notifications, sends one CR-terminated ELM command at a time, and waits for the `>` prompt. It uses the earlier project's `ATSP6` by default, configurable at build time. It probes `0100`, `0120`, and `0140` where supported, then polls RPM and speed more often than temperatures. MAC is a runtime setting stored in NVS through the local page. Three consecutive PID failures cause ELM reinitialization; further failure rebuilds BLE after bounded backoff. Physical adapter, vehicle protocol, polling rate, and Wi-Fi/BLE coexistence need on-device validation.
+
 A single bad sample is discarded and counted. Retry later. Consecutive failures trigger **layered recovery**: retry a PID, reinitialize the vehicle/ELM layer when warranted, and rebuild GATT/BLE only if necessary. Use bounded exponential backoff with jitter and no unbounded loop or long blocking delay. If ELM is absent at boot, GPS, SD, buttons, LCD, and web remain usable while BLE retries in the background. On reconnect, reinitialize and republish support/status. The previous project's full reset after isolated `NO DATA` must not be copied.
 
 ## Files, configuration, and power-loss handling
@@ -105,6 +107,8 @@ Ignition-off requests stop even if the user forgot. Battery must keep ESP and SD
 The selected numeric-display interface uses two CD4511B devices, one for each digit, with **four shared ESP BCD GPIOs**, **two independent latch-enable GPIOs**, and **one shared LEDC blanking PWM GPIO**: seven display GPIOs total. The display task formats the latest immutable snapshot into two decimal digits. It holds both LE inputs high, places one digit on the BCD bus, pulses only that digit's LE low then high, and repeats for the other digit; the unselected chip retains its previous value. The task owns all BCD, LE, and BL updates. Keep BL low at boot, default both LE inputs high, load initial values before enabling BL, and observe decoder timing requirements. LT stays inactive. Define a blank/fallback state for stale, missing, or negative values. The existing transistors remain between the decoder outputs and the independently powered 12 V segment circuits; verify logic polarity, drive and resistor/segment current before wiring. The CD4511B provides digits 0–9, not arbitrary symbols.
 
 The strip receives brightness in code from a filtered LDR reading. A stale reactive OBD input triggers a defined fallback rather than freezing a bar. The 20×4 LCD backlight is **outside this PWM change**; the LCD prioritizes recording/SD/GPS/OBD status, and its backpack address/type is configurable only among supported drivers. Two physical buttons enter directly through ESP GPIOs; button events need debounce and visible confirmation. The local page selects numeric-display modes and can start/stop recording or toggle the strip. Decide whether stop-recording requires a long press. Keep all user-facing strings in pt-BR. See the [pinout and electrical validation list](PINOUT.md).
+
+The `web_config` component starts a WPA2-PSK local AP with build-time SSID and password set through Kconfig and a minimal HTTP page at `http://192.168.4.1/` for the ELM adapter's BLE MAC. Change the development password before regular use. Wi-Fi configuration is kept in RAM; the OBD MAC is saved in NVS. NVS initialization errors are reported without erasing NVS. An AP startup failure is reported to `app_core` and does not stop existing tasks. Other page controls and SD-backed user settings remain pending.
 
 
 ## Delivery sequence and acceptance

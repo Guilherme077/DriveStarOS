@@ -1,5 +1,7 @@
 #include "app_core.h"
 #include "telemetry_model.h"
+#include "web_config.h"
+#include "obd_ble.h"
 #include<stdio.h>
 #include<stdbool.h>
 #include "freertos/FreeRTOS.h"
@@ -77,5 +79,15 @@ void app_core_start(void){
 
     if(telemetry_model_start() == false){
         printf("Failed to create telemetry model task\n");
+    }
+
+    esp_err_t web_error = web_config_start();
+    if (web_error != ESP_OK) {
+        printf("Failed to start local Wi-Fi AP: %s\n", esp_err_to_name(web_error));
+    }
+
+    esp_err_t obd_error = obd_ble_start();
+    if (obd_error != ESP_OK) {
+        printf("Failed to start OBD BLE: %s\n", esp_err_to_name(obd_error));
     }
 }

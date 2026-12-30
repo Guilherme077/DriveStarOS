@@ -1,0 +1,15 @@
+menu "DriveStarOS OBD BLE"
+    config DRIVESTAR_OBD_DEVICE_NAME
+        string "ELM adapter advertised name"
+        default "OBD"
+        help
+            Used when the adapter address is empty. Match is case insensitive
+            and may be a substring of the advertised name.
+
+    config DRIVESTAR_OBD_PROTOCOL
+        string "ELM protocol number for ATSP (0 for automatic)"
+        default "6"
+        help
+            The earlier Arduino project used ATSP6 (ISO 15765-4 CAN 11/500).
+            Use 0 for automatic detection or the protocol of your vehicle.
+endmenu

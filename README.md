@@ -6,8 +6,12 @@ ESP32-S3 automotive telemetry project using **ESP-IDF** and **FreeRTOS**. The pl
 
 ## Current state
 
-The product firmware has **not** been implemented. `main/hello_world_main.c` and `main/CMakeLists.txt` are still the ESP-IDF hello-world example; it prints chip information and restarts after ten seconds. The root CMake project is already named `DriveStarOS`. Local VS Code settings select ESP-IDF v6.1.1 and the ESP32-S3 target, subject to verification on the development machine.
+The firmware is in early development. `main/hello_world_main.c` still prints the ESP-IDF chip diagnostic. Startup creates an `app_core` supervisor, a `telemetry_model` aggregator, a local Wi-Fi access point and a small OBD address settings page. The `obd_ble` component scans for an ELM327 BLE adapter, discovers its GATT service, initializes ELM, probes supported PIDs, and publishes RPM, OBD speed, coolant temperature, and ambient temperature. GPS, SD recording, other outputs, and the rest of the settings page are pending. The development setup uses ESP-IDF v6.1.1 with target `esp32s3`.
 
 The [previous Arduino project](https://github.com/Guilherme077/OBDII_Esp32) is a behavioral reference for the existing BLE adapter and interfaces, not the architecture for this repository.
+
+## OBD adapter setup
+
+Build with `idf.py build`, then flash and monitor with `idf.py -p COM4 flash monitor` (replace the port if needed). Connect to the local access point and open `http://192.168.4.1/`. Enter the adapter's BLE MAC address in the form and save. The value is stored in NVS and triggers a reconnect without reflashing. Leave it empty to scan for advertised names containing `OBD` or `ELM`. Set the ELM protocol number in `idf.py menuconfig` under **DriveStarOS OBD BLE** if the vehicle does not use the earlier project's `ATSP6` protocol. The firmware has not yet been validated with the physical adapter and vehicle.
 
 Technical artifacts are in English. User-facing UI text is in Brazilian Portuguese (`pt-BR`); default measurements use `km/h`, `km/L`, `°C`, and related metric units.
