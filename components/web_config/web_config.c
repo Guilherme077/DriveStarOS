@@ -1,7 +1,6 @@
 #include "web_config.h"
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "esp_event.h"
@@ -17,6 +16,9 @@
 static const char *TAG = "web_config";
 static bool s_started;
 static httpd_handle_t s_http_server;
+extern const char index_html_start[] asm("_binary_index_html_start");
+
+static const char s_mac_placeholder[] = "{{OBD_MAC}}";
 
 static esp_err_t settings_get(httpd_req_t *request)
 {
@@ -27,20 +29,28 @@ static esp_err_t settings_get(httpd_req_t *request)
                             "Falha ao ler o endereço OBD");
         return ESP_FAIL;
     }
-    char page[640];
-    int length = snprintf(page, sizeof(page),
-        "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\">"
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        "<title>DriveStarOS</title><main><h1>DriveStarOS</h1>"
-        "<h2>Conexão OBD</h2><form method=\"post\" action=\"/obd/mac\">"
-        "<label>Endereço MAC BLE do adaptador "
-        "<input name=\"mac\" value=\"%s\" placeholder=\"AA:BB:CC:DD:EE:FF\""
-        " maxlength=\"17\" pattern=\"[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}\"></label>"
-        "<p>Deixe vazio para buscar pelo nome OBD.</p>"
-        "<button type=\"submit\">Salvar</button></form></main></html>", address);
-    if (length < 0 || length >= sizeof(page)) return ESP_FAIL;
+    const char *placeholder = strstr(index_html_start, s_mac_placeholder);
+    if (placeholder == NULL) {
+        ESP_LOGE(TAG, "Embedded settings page is missing the MAC placeholder");
+        httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR,
+                            "Falha ao carregar a página");
+        return ESP_FAIL;
+    }
+
     httpd_resp_set_type(request, "text/html; charset=utf-8");
-    return httpd_resp_send(request, page, length);
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+
+    error = httpd_resp_send_chunk(request, index_html_start,
+                                  placeholder - index_html_start);
+    if (error != ESP_OK) return error;
+    if (address[0] != '\0') {
+        error = httpd_resp_send_chunk(request, address, strlen(address));
+        if (error != ESP_OK) return error;
+    }
+    const char *suffix = placeholder + sizeof(s_mac_placeholder) - 1;
+    error = httpd_resp_send_chunk(request, suffix, strlen(suffix));
+    if (error != ESP_OK) return error;
+    return httpd_resp_send_chunk(request, NULL, 0);
 }
 
 static int hex_digit(char c)

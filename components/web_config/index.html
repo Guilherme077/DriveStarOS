@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DriveStarOS</title>
+</head>
+<body>
+  <main>
+    <h1>DriveStarOS</h1>
+    <h2>Conexão OBD</h2>
+    <form method="post" action="/obd/mac">
+      <label>
+        Endereço MAC BLE do adaptador
+        <input name="mac" value="{{OBD_MAC}}" placeholder="AA:BB:CC:DD:EE:FF"
+               maxlength="17" pattern="[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}">
+      </label>
+      <p>Deixe vazio para buscar pelo nome OBD.</p>
+      <button type="submit">Salvar</button>
+    </form>
+  </main>
+</body>
+</html>
