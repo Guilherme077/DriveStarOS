@@ -23,6 +23,15 @@
     <p>Velocidade: <span id="obd_speed">Aguardando...</span></p>
     <p>Temp. Motor: <span id="coolant_temperature">Aguardando...</span></p>
     <p>Temp. Ambiente: <span id="ambient_temperature">Aguardando...</span></p>
+    <h2>Sistema</h2>
+    <p>Heap interna: <span id="internal_heap">Aguardando...</span></p>
+    <p>PSRAM: <span id="psram_heap">Aguardando...</span></p>
+    <p>Flash principal: <span id="flash_total">Aguardando...</span></p>
+    <p>Programa na partição: <span id="app_image">Aguardando...</span></p>
+    <p>Uso aproximado da CPU: <span id="cpu_usage">Aguardando...</span></p>
+    <p>Frequência configurada: <span id="cpu_frequency">Aguardando...</span></p>
+    <p>Tempo ligado: <span id="uptime">Aguardando...</span></p>
+    <small>A heap é a memória dinâmica disponível; a partição do programa não representa toda a flash.</small>
   </main>
   <script>
     const fields = {
@@ -60,6 +69,46 @@
     }
 
     updateTelemetry();
+
+    async function updateSystem() {
+      try {
+        const response = await fetch("/api/system", {cache: "no-store"});
+        if (!response.ok) throw new Error("System request failed");
+        const info = await response.json();
+        const kib = bytes => `${(bytes / 1024).toFixed(1)} KiB`;
+        const mib = bytes => `${(bytes / 1048576).toFixed(2)} MiB`;
+
+        document.getElementById("internal_heap").textContent =
+          `${kib(info.internal_heap_total_bytes - info.internal_heap_free_bytes)} usados de ${kib(info.internal_heap_total_bytes)}`;
+        document.getElementById("psram_heap").textContent = info.psram_heap_total_bytes
+          ? `${mib(info.psram_heap_total_bytes - info.psram_heap_free_bytes)} usados de ${mib(info.psram_heap_total_bytes)}`
+          : "Desativada no firmware";
+        document.getElementById("flash_total").textContent =
+          info.flash_total_bytes ? mib(info.flash_total_bytes) : "Indisponível";
+        document.getElementById("app_image").textContent =
+          info.app_image_bytes && info.app_partition_bytes
+            ? `${mib(info.app_image_bytes)} usados de ${mib(info.app_partition_bytes)}`
+            : "Indisponível";
+        document.getElementById("cpu_usage").textContent =
+          info.cpu0_percent === null || info.cpu1_percent === null
+            ? "Calculando..."
+            : `Total: ${((info.cpu0_percent + info.cpu1_percent) / 2).toFixed(0)}% · Núcleo 0: ${info.cpu0_percent}% · Núcleo 1: ${info.cpu1_percent}%`;
+        document.getElementById("cpu_frequency").textContent =
+          `${info.cpu_configured_mhz} MHz`;
+        const minutes = Math.floor(info.uptime_seconds / 60);
+        document.getElementById("uptime").textContent =
+          `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+      } catch {
+        for (const id of ["internal_heap", "psram_heap", "flash_total", "app_image",
+                          "cpu_usage", "cpu_frequency", "uptime"]) {
+          document.getElementById(id).textContent = "Indisponível";
+        }
+      } finally {
+        setTimeout(updateSystem, 5000);
+      }
+    }
+
+    updateSystem();
   </script>
 </body>
 </html>
