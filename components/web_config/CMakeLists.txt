@@ -3,5 +3,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     EMBED_TXTFILES "index.html"
     REQUIRES esp_common
-    PRIV_REQUIRES esp_event esp_netif esp_wifi log nvs_flash esp_http_server obd_ble
+    PRIV_REQUIRES esp_event esp_netif esp_wifi log nvs_flash esp_http_server obd_ble telemetry_model
 )

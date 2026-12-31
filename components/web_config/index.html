@@ -18,6 +18,48 @@
       <p>Deixe vazio para buscar pelo nome OBD.</p>
       <button type="submit">Salvar</button>
     </form>
+    <h2>Dados OBD</h2>
+    <p>Rotação: <span id="rpm">Aguardando...</span></p>
+    <p>Velocidade: <span id="obd_speed">Aguardando...</span></p>
+    <p>Temp. Motor: <span id="coolant_temperature">Aguardando...</span></p>
+    <p>Temp. Ambiente: <span id="ambient_temperature">Aguardando...</span></p>
   </main>
+  <script>
+    const fields = {
+      rpm: "rpm",
+      obd_speed: "km/h",
+      coolant_temperature: "°C",
+      ambient_temperature: "°C"
+    };
+    const labels = {
+      missing: "Sem dados",
+      invalid: "Leitura inválida",
+      stale: "Desatualizado",
+      unsupported: "Não suportado"
+    };
+
+    async function updateTelemetry() {
+      try {
+        const response = await fetch("/api/telemetry", {cache: "no-store"});
+        if (!response.ok) throw new Error("Telemetry request failed");
+        const data = await response.json();
+        for (const [key, unit] of Object.entries(fields)) {
+          const item = data[key] || {status: "missing", value: null};
+          document.getElementById(key).textContent =
+            item.status === "valid" && item.value !== null
+              ? `${item.value.toFixed(1)} ${unit}`
+              : (labels[item.status] ?? "Sem dados");
+        }
+      } catch {
+        for (const key of Object.keys(fields)) {
+          document.getElementById(key).textContent = "Falha na atualização";
+        }
+      } finally {
+        setTimeout(updateTelemetry, 1000);
+      }
+    }
+
+    updateTelemetry();
+  </script>
 </body>
 </html>

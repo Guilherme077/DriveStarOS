@@ -6,7 +6,7 @@ ESP32-S3 automotive telemetry project using **ESP-IDF** and **FreeRTOS**. The pl
 
 ## Current state
 
-The firmware is in early development. `main/hello_world_main.c` still prints the ESP-IDF chip diagnostic. Startup creates an `app_core` supervisor, a `telemetry_model` aggregator, a local Wi-Fi access point and a small OBD address settings page. The `obd_ble` component scans for an ELM327 BLE adapter, discovers its GATT service, initializes ELM, probes supported PIDs, and publishes RPM, OBD speed, coolant temperature, and ambient temperature. GPS, SD recording, other outputs, and the rest of the settings page are pending. The development setup uses ESP-IDF v6.1.1 with target `esp32s3`.
+The firmware is in early development. `main/hello_world_main.c` still prints the ESP-IDF chip diagnostic. Startup creates an `app_core` supervisor, a `telemetry_model` aggregator, a local Wi-Fi access point and a page with OBD address settings and live OBD readings. The `obd_ble` component scans for an ELM327 BLE adapter, discovers its GATT service, initializes ELM, probes supported PIDs, and publishes RPM, OBD speed, coolant temperature, and ambient temperature. GPS, SD recording, other outputs, and the rest of the settings page are pending. The development setup uses ESP-IDF v6.1.1 with target `esp32s3`.
 
 The [previous Arduino project](https://github.com/Guilherme077/OBDII_Esp32) is a behavioral reference for the existing BLE adapter and interfaces, not the architecture for this repository.
 

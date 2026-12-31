@@ -1,6 +1,7 @@
 #include "web_config.h"
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_event.h"
@@ -12,6 +13,7 @@
 #include "nvs_flash.h"
 #include "obd_ble.h"
 #include "sdkconfig.h"
+#include "telemetry_model.h"
 
 static const char *TAG = "web_config";
 static bool s_started;
@@ -116,8 +118,7 @@ static const httpd_uri_t s_settings_post = {
     .uri = "/obd/mac", .method = HTTP_POST, .handler = settings_post,
 };
 
-static void wifi_event_handler(void *argument, esp_event_base_t event_base,
-                               int32_t event_id, void *event_data)
+static void wifi_event_handler(void *argument, esp_event_base_t event_base, int32_t event_id, void *event_data)
 {
     (void)argument;
     (void)event_base;
@@ -129,6 +130,76 @@ static void wifi_event_handler(void *argument, esp_event_base_t event_base,
         ESP_LOGI(TAG, "Station disconnected from local AP");
     }
 }
+
+static const char *status_name(telemetry_status_t status)
+{
+    switch (status) {
+    case TEL_STATUS_VALID: return "valid";
+    case TEL_STATUS_MISSING: return "missing";
+    case TEL_STATUS_INVALID: return "invalid";
+    case TEL_STATUS_STALE: return "stale";
+    case TEL_STATUS_UNSUPPORTED: return "unsupported";
+    default: return "invalid";
+    }
+}
+
+static esp_err_t telemetry_get(httpd_req_t *request)
+{
+    telemetry_snapshot_t snapshot;
+    if (!telemetry_model_get_snapshot(&snapshot)) {
+        httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR,
+                            "Dados indisponíveis");
+        return ESP_FAIL;
+    }
+
+    const telemetry_observation_t *rpm = &snapshot.observations[TEL_SIGNAL_RPM];
+    const telemetry_observation_t *speed_obd = &snapshot.observations[TEL_SIGNAL_OBD_SPEED];
+    const telemetry_observation_t *temp_engine = &snapshot.observations[TEL_SIGNAL_COOLANT_TEMPERATURE];
+    const telemetry_observation_t *temp_air = &snapshot.observations[TEL_SIGNAL_AMBIENT_TEMPERATURE];
+
+    char valueRPM[24];
+    if (telemetry_observation_has_value(rpm)) {
+        snprintf(valueRPM, sizeof(valueRPM), "%.2f", (double)rpm->value);
+    } else {
+        strcpy(valueRPM, "null");
+    }
+    char valueSpeedOBD[24];
+    if (telemetry_observation_has_value(speed_obd)) {
+        snprintf(valueSpeedOBD, sizeof(valueSpeedOBD), "%.2f", (double)speed_obd->value);
+    } else {
+        strcpy(valueSpeedOBD, "null");
+    }
+    char valueTempEngine[24];
+    if (telemetry_observation_has_value(temp_engine)) {
+        snprintf(valueTempEngine, sizeof(valueTempEngine), "%.2f", (double)temp_engine->value);
+    } else {
+        strcpy(valueTempEngine, "null");
+    }
+    char valueTempAir[24];
+    if (telemetry_observation_has_value(temp_air)) {
+        snprintf(valueTempAir, sizeof(valueTempAir), "%.2f", (double)temp_air->value);
+    } else {
+        strcpy(valueTempAir, "null");
+    }
+
+    char json[512];
+    int length = snprintf(json, sizeof(json),
+                          "{\"rpm\":{\"status\":\"%s\",\"value\":%s}, \"obd_speed\":{\"status\":\"%s\",\"value\":%s}, \"coolant_temperature\":{\"status\":\"%s\",\"value\":%s}, \"ambient_temperature\":{\"status\":\"%s\",\"value\":%s}}",
+                          status_name(rpm->status), valueRPM, status_name(speed_obd->status), valueSpeedOBD, status_name(temp_engine->status), valueTempEngine, status_name(temp_air->status), valueTempAir);
+    if (length < 0 || (size_t)length >= sizeof(json)) {
+        return ESP_FAIL;
+    }
+
+    httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, json, length);
+}
+
+static const httpd_uri_t s_telemetry_get = {
+    .uri = "/api/telemetry",
+    .method = HTTP_GET,
+    .handler = telemetry_get,
+};
 
 esp_err_t web_config_start(void)
 {
@@ -230,6 +301,11 @@ esp_err_t web_config_start(void)
         goto cleanup;
     }
     error = httpd_register_uri_handler(s_http_server, &s_settings_post);
+    if (error != ESP_OK) {
+        goto cleanup;
+    }
+
+    error = httpd_register_uri_handler(s_http_server, &s_telemetry_get);
     if (error != ESP_OK) {
         goto cleanup;
     }
